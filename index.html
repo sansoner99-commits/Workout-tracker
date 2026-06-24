@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Workout Tracker</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0F1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Workout" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: #0F1117; overscroll-behavior: none; }
+    body { font-family: -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+    #root { min-height: 100vh; min-height: 100dvh; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    button { -webkit-appearance: none; }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    // ── DATA ─────────────────────────────────────────────────────────────────
+    const DAYS_DATA = [
+      {
+        id: "upper_a", label: "UPPER A", sublabel: "Lunedì",
+        focus: "Petto · Spalle · Tricipiti · Polpacci", color: "#E8C84A",
+        exercises: [
+          { name: "Panca Piana Bilanciere",      sets: 4, reps: "5–7",    rest: "3 min" },
+          { name: "Panca Inclinata Manubri",     sets: 4, reps: "10–12",  rest: "90s"   },
+          { name: "Cable Fly Low-to-High",       sets: 3, reps: "13–15",  rest: "60s"   },
+          { name: "Pec Deck / Fly Machine",      sets: 3, reps: "15–20",  rest: "60s"   },
+          { name: "Lento Avanti Manubri Seduto", sets: 4, reps: "10–12",  rest: "90s"   },
+          { name: "Alzate Laterali ai Cavi",     sets: 4, reps: "15–20",  rest: "60s"   },
+          { name: "Pushdown Corda Tricipiti",    sets: 3, reps: "15",     rest: "60s"   },
+          { name: "French Press EZ Tricipiti",   sets: 3, reps: "12",     rest: "75s"   },
+          { name: "Calf Raise In Piedi",         sets: 4, reps: "12–15",  rest: "60s"   },
+          { name: "Calf Raise Seduto (soleo)",   sets: 3, reps: "20–25",  rest: "60s"   },
+        ]
+      },
+      {
+        id: "lower_a", label: "LOWER A", sublabel: "Martedì",
+        focus: "Quadricipiti · Glutei · Femorali", color: "#52C77A",
+        exercises: [
+          { name: "Squat Bilanciere",            sets: 4, reps: "6–8",     rest: "3 min" },
+          { name: "Leg Press (piedi alti)",      sets: 4, reps: "10–12",   rest: "90s"   },
+          { name: "Romanian Deadlift",           sets: 3, reps: "10–12",   rest: "90s"   },
+          { name: "Bulgarian Split Squat",       sets: 4, reps: "10/lato", rest: "90s"   },
+          { name: "Leg Curl Seduto",             sets: 4, reps: "12–15",   rest: "60s"   },
+          { name: "Hip Thrust Bilanciere",       sets: 4, reps: "12–15",   rest: "90s"   },
+          { name: "Adductor Machine",            sets: 3, reps: "15–20",   rest: "60s"   },
+          { name: "Abductor Machine",            sets: 3, reps: "20",      rest: "60s"   },
+          { name: "Tibialis Raise",              sets: 3, reps: "20–25",   rest: "45s"   },
+        ]
+      },
+      {
+        id: "upper_b", label: "UPPER B", sublabel: "Giovedì",
+        focus: "Schiena · Bicipiti · Deltoide Post.", color: "#5285E0",
+        exercises: [
+          { name: "Trazioni (+ zavorra)",          sets: 4, reps: "6–8",    rest: "2:30 min" },
+          { name: "Rematore Bilanciere",           sets: 4, reps: "8–10",   rest: "2 min"    },
+          { name: "Rematore Cavi (presa stretta)", sets: 4, reps: "10–12",  rest: "90s"      },
+          { name: "Pullover al Cavo",              sets: 3, reps: "12–15",  rest: "75s"      },
+          { name: "Face Pull ai Cavi",             sets: 4, reps: "15–20",  rest: "60s"      },
+          { name: "Alzate Posteriori Manubri",     sets: 3, reps: "15–20",  rest: "60s"      },
+          { name: "Curl Bilanciere EZ",            sets: 4, reps: "10–12",  rest: "90s"      },
+          { name: "Curl a Martello Manubri",       sets: 3, reps: "12/lato",rest: "60s"      },
+          { name: "Curl Inclinato Manubri",        sets: 3, reps: "12–15",  rest: "60s"      },
+        ]
+      },
+      {
+        id: "lower_b", label: "LOWER B", sublabel: "Venerdì",
+        focus: "Stacco · Glutei · Polpacci", color: "#E05252",
+        exercises: [
+          { name: "Stacco da Terra",             sets: 4, reps: "5–6",      rest: "3:30 min" },
+          { name: "Hip Thrust Bilanciere",       sets: 4, reps: "10–12",    rest: "90s"      },
+          { name: "Romanian Deadlift Unilat.",   sets: 3, reps: "12/lato",  rest: "75s"      },
+          { name: "Leg Curl Seduto",             sets: 4, reps: "12–15",    rest: "60s"      },
+          { name: "Good Morning Bilanciere",     sets: 3, reps: "12–15",    rest: "75s"      },
+          { name: "Cable Kickback",              sets: 3, reps: "15–20/l",  rest: "60s"      },
+          { name: "Abductor Machine",            sets: 3, reps: "20",       rest: "60s"      },
+          { name: "Calf Raise In Piedi",         sets: 4, reps: "12–15",    rest: "60s"      },
+          { name: "Calf Raise Seduto (soleo)",   sets: 4, reps: "20–25",    rest: "60s"      },
+          { name: "Tibialis Raise",              sets: 2, reps: "20",       rest: "45s"      },
+        ]
+      }
+    ];
+
+    // ── PALETTE ───────────────────────────────────────────────────────────────
+    const C = {
+      bg:"#0F1117", card:"#161922", card2:"#1E2230",
+      border:"#282D3E", accent:"#E8C84A", text:"#F0F0F0",
+      mid:"#888888", dim:"#444455", green:"#52C77A", red:"#E05252",
+    };
+
+    // ── STORAGE (localStorage) ────────────────────────────────────────────────
+    const STORAGE_KEY = "wt_sessions_v1";
+    const loadSessions = () => {
+      try { const d = localStorage.getItem(STORAGE_KEY); return d ? JSON.parse(d) : []; }
+      catch { return []; }
+    };
+    const saveSessions = (data) => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+    };
+
+    // ── HELPERS ───────────────────────────────────────────────────────────────
+    const fmtDate  = iso => new Date(iso).toLocaleDateString("it-IT", { weekday:"short", day:"numeric", month:"short" });
+    const fmtShort = iso => new Date(iso).toLocaleDateString("it-IT", { day:"numeric", month:"short" });
+
+    const inputStyle = (filled, accent) => ({
+      background: C.card2,
+      border: `1.5px solid ${filled ? accent : C.border}`,
+      borderRadius: 8, padding: "12px 6px",
+      color: filled ? C.text : C.mid,
+      fontSize: 16, fontWeight: 700, textAlign: "center",
+      outline: "none", width: "100%",
+      fontFamily: "inherit", WebkitAppearance: "none",
+    });
+
+    // ── HOME ──────────────────────────────────────────────────────────────────
+    function HomeView({ sessions, getLastSession, onStart, onHistory }) {
+      return (
+        <div style={{ paddingBottom: 32 }}>
+          <div style={{ background: C.card, borderBottom: `1px solid ${C.border}`, padding: "20px 16px 16px" }}>
+            <div style={{ fontSize: 9, letterSpacing: 3, color: C.accent, fontWeight: 800, marginBottom: 6 }}>ROBERTO · UPPER / LOWER 4×</div>
+            <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: -1, lineHeight: 1.1, color: C.text }}>
+              Workout<br /><span style={{ color: C.accent }}>Tracker</span>
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+              {[
+                { label: "Sessioni",  value: sessions.length, color: C.accent },
+                { label: "Peso att.", value: "71 kg",          color: C.text  },
+                { label: "Obiettivo", value: "75 kg",          color: C.green },
+              ].map(s => (
+                <div key={s.label} style={{ flex: 1, background: C.card2, borderRadius: 8, padding: "8px 10px", border: `1px solid ${C.border}` }}>
+                  <div style={{ fontSize: 8, color: C.mid, letterSpacing: 1.5, textTransform: "uppercase", marginBottom: 3 }}>{s.label}</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ padding: "14px 14px 4px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            {DAYS_DATA.map(day => {
+              const last = getLastSession(day.id);
+              return (
+                <button key={day.id} onClick={() => onStart(day)} style={{
+                  background: C.card, border: `1px solid ${C.border}`,
+                  borderLeft: `4px solid ${day.color}`, borderRadius: 10,
+                  padding: "14px 12px", textAlign: "left", cursor: "pointer", color: C.text,
+                }}>
+                  <div style={{ fontSize: 11, fontWeight: 900, color: day.color, letterSpacing: 1.5 }}>{day.label}</div>
+                  <div style={{ fontSize: 8.5, color: C.mid, marginTop: 1 }}>{day.sublabel}</div>
+                  <div style={{ fontSize: 8, color: C.dim, marginTop: 8, lineHeight: 1.5 }}>{day.focus}</div>
+                  <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: 8, color: last ? C.mid : C.dim, background: C.card2, borderRadius: 4, padding: "2px 7px" }}>
+                      {last ? fmtShort(last.date) : "Mai fatto"}
+                    </span>
+                    <span style={{ color: day.color, fontSize: 14, fontWeight: 900 }}>→</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ padding: "10px 14px 0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div style={{ fontSize: 9, letterSpacing: 2.5, color: C.mid, fontWeight: 700 }}>ULTIME SESSIONI</div>
+              {sessions.length > 0 && (
+                <button onClick={onHistory} style={{
+                  background: "none", border: `1px solid ${C.border}`, borderRadius: 6,
+                  padding: "4px 10px", color: C.accent, fontSize: 9, fontWeight: 700,
+                  cursor: "pointer", letterSpacing: 1, fontFamily: "inherit",
+                }}>STORICO →</button>
+              )}
+            </div>
+            {sessions.length === 0 ? (
+              <div style={{ textAlign: "center", color: C.dim, fontSize: 12, padding: "28px 0" }}>
+                Nessuna sessione ancora.<br />Seleziona un giorno per iniziare.
+              </div>
+            ) : sessions.slice(0, 5).map(s => {
+              const day = DAYS_DATA.find(d => d.id === s.dayId);
+              return (
+                <div key={s.id} style={{
+                  background: C.card, border: `1px solid ${C.border}`,
+                  borderLeft: `3px solid ${day?.color || C.accent}`,
+                  borderRadius: 8, padding: "10px 12px", marginBottom: 7,
+                  display: "flex", justifyContent: "space-between", alignItems: "center",
+                }}>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: day?.color || C.accent }}>{s.dayLabel}</div>
+                    <div style={{ fontSize: 8.5, color: C.mid, marginTop: 1 }}>{fmtDate(s.date)}</div>
+                  </div>
+                  <div style={{ fontSize: 9, color: C.dim }}>{s.exercises.length} esercizi</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ── SESSION ───────────────────────────────────────────────────────────────
+    function SessionView({ day, exercises, onUpdate, onFinish, onBack, saving, getLastSession }) {
+      const [open, setOpen] = useState(0);
+      const last = getLastSession(day.id);
+
+      const totalSets = exercises.reduce((a, e) => a + e.sets.length, 0);
+      const doneSets  = exercises.reduce((a, e) => a + e.sets.filter(s => s.weight && s.reps).length, 0);
+      const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
+
+      return (
+        <div style={{ paddingBottom: 90 }}>
+          <div style={{ background: C.card, borderBottom: `1px solid ${C.border}`, padding: "14px 16px", position: "sticky", top: 0, zIndex: 20 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+              <button onClick={onBack} style={{ background: "none", border: "none", color: C.mid, fontSize: 24, cursor: "pointer", padding: "0 4px 0 0", lineHeight: 1, fontFamily: "inherit" }}>←</button>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 900, color: day.color, letterSpacing: 1.5 }}>{day.label}</div>
+                <div style={{ fontSize: 9, color: C.mid }}>{day.sublabel} · {day.focus}</div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontSize: 20, fontWeight: 900, color: pct === 100 ? C.green : day.color }}>{pct}%</div>
+                <div style={{ fontSize: 8, color: C.dim }}>{doneSets}/{totalSets} set</div>
+              </div>
+            </div>
+            <div style={{ height: 4, background: C.card2, borderRadius: 2, overflow: "hidden" }}>
+              <div style={{ height: "100%", width: `${pct}%`, background: pct === 100 ? C.green : day.color, borderRadius: 2, transition: "width 0.3s" }} />
+            </div>
+          </div>
+
+          <div style={{ padding: "10px 14px" }}>
+            {exercises.map((ex, exIdx) => {
+              const lastEx = last?.exercises.find(e => e.name === ex.name);
+              const isOpen = open === exIdx;
+              const doneCount = ex.sets.filter(s => s.weight && s.reps).length;
+              const allDone = doneCount === ex.sets.length;
+
+              return (
+                <div key={ex.name} style={{
+                  background: C.card,
+                  border: `1.5px solid ${isOpen ? day.color : allDone ? "#1E3A28" : C.border}`,
+                  borderRadius: 10, marginBottom: 8, overflow: "hidden",
+                }}>
+                  <button onClick={() => setOpen(isOpen ? -1 : exIdx)} style={{
+                    width: "100%", background: "none", border: "none", padding: "13px 14px",
+                    textAlign: "left", cursor: "pointer", display: "flex",
+                    justifyContent: "space-between", alignItems: "center",
+                    color: C.text, fontFamily: "inherit",
+                  }}>
+                    <div style={{ flex: 1, marginRight: 10 }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: allDone ? C.green : C.text, lineHeight: 1.2 }}>
+                        {allDone ? "✓ " : ""}{ex.name}
+                      </div>
+                      <div style={{ fontSize: 8.5, color: C.mid, marginTop: 3 }}>
+                        {ex.setsTarget} × {ex.reps} &nbsp;·&nbsp; rec {ex.rest}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                      {doneCount > 0 && (
+                        <div style={{ fontSize: 9, fontWeight: 800, color: allDone ? C.green : day.color, background: C.card2, borderRadius: 4, padding: "2px 7px" }}>
+                          {doneCount}/{ex.setsTarget}
+                        </div>
+                      )}
+                      <div style={{ color: C.dim, fontSize: 18, display: "inline-block", transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.2s" }}>›</div>
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div style={{ padding: "0 14px 14px" }}>
+                      {lastEx && (
+                        <div style={{ background: C.card2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", marginBottom: 10 }}>
+                          <div style={{ fontSize: 8, color: C.mid, letterSpacing: 1.5, fontWeight: 700, marginBottom: 5 }}>ULTIMA SESSIONE</div>
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {lastEx.sets.map((s, i) => s.weight && (
+                              <span key={i} style={{ fontSize: 9, color: C.mid, background: C.card, borderRadius: 4, padding: "2px 7px", fontFamily: "monospace" }}>
+                                S{i+1}: {s.weight}kg × {s.reps}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div style={{ display: "grid", gridTemplateColumns: "28px 1fr 1fr", gap: 6, marginBottom: 6 }}>
+                        <div />
+                        <div style={{ fontSize: 8, color: C.dim, textAlign: "center", letterSpacing: 1.5, fontWeight: 700 }}>KG</div>
+                        <div style={{ fontSize: 8, color: C.dim, textAlign: "center", letterSpacing: 1.5, fontWeight: 700 }}>REPS</div>
+                      </div>
+
+                      {ex.sets.map((s, si) => {
+                        const prevW = parseFloat(lastEx?.sets[si]?.weight) || 0;
+                        const currW = parseFloat(s.weight) || 0;
+                        const up = currW > 0 && prevW > 0 && currW > prevW;
+                        return (
+                          <div key={si} style={{ display: "grid", gridTemplateColumns: "28px 1fr 1fr", gap: 6, marginBottom: 8, alignItems: "center" }}>
+                            <div style={{ textAlign: "center", fontSize: 13, fontWeight: 900, color: up ? C.green : day.color }}>
+                              {up ? "↑" : si + 1}
+                            </div>
+                            <input
+                              type="number" inputMode="decimal" step="0.5"
+                              placeholder={lastEx?.sets[si]?.weight || "kg"}
+                              value={s.weight}
+                              onChange={e => onUpdate(exIdx, si, "weight", e.target.value)}
+                              style={inputStyle(!!s.weight, day.color)}
+                            />
+                            <input
+                              type="number" inputMode="numeric"
+                              placeholder={lastEx?.sets[si]?.reps || ex.reps.split("–")[0]}
+                              value={s.reps}
+                              onChange={e => onUpdate(exIdx, si, "reps", e.target.value)}
+                              style={inputStyle(!!s.reps, day.color)}
+                            />
+                          </div>
+                        );
+                      })}
+
+                      {exIdx < exercises.length - 1 && (
+                        <button onClick={() => setOpen(exIdx + 1)} style={{
+                          marginTop: 4, background: "none", border: `1px solid ${C.border}`,
+                          borderRadius: 6, padding: "6px 12px", color: C.mid,
+                          fontSize: 9, cursor: "pointer", fontFamily: "inherit", letterSpacing: 1,
+                        }}>
+                          PROSSIMO ESERCIZIO →
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, padding: "12px 14px", background: C.bg, borderTop: `1px solid ${C.border}` }}>
+            <button onClick={onFinish} disabled={saving} style={{
+              width: "100%", background: pct === 100 ? C.green : C.accent,
+              border: "none", borderRadius: 10, padding: "15px",
+              fontSize: 14, fontWeight: 900, color: C.bg,
+              cursor: saving ? "default" : "pointer",
+              letterSpacing: 1, fontFamily: "inherit", opacity: saving ? 0.7 : 1,
+            }}>
+              {saving ? "Salvataggio..." : pct === 100 ? "✓ SESSIONE COMPLETA — SALVA" : `SALVA SESSIONE  (${pct}%)`}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // ── HISTORY ───────────────────────────────────────────────────────────────
+    function HistoryView({ sessions, onDelete, onBack }) {
+      const [expanded, setExpanded] = useState(null);
+      const [filter, setFilter]     = useState("all");
+      const [confirmDel, setConfirmDel] = useState(null);
+
+      const list = filter === "all" ? sessions : sessions.filter(s => s.dayId === filter);
+
+      return (
+        <div style={{ paddingBottom: 32 }}>
+          <div style={{ background: C.card, borderBottom: `1px solid ${C.border}`, padding: "16px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+              <button onClick={onBack} style={{ background: "none", border: "none", color: C.mid, fontSize: 24, cursor: "pointer", padding: "0 4px 0 0", fontFamily: "inherit" }}>←</button>
+              <div style={{ fontSize: 18, fontWeight: 900, color: C.text }}>
+                Storico <span style={{ color: C.accent, fontSize: 16 }}>({sessions.length})</span>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
+              {[{ id: "all", label: "TUTTO", color: C.accent }, ...DAYS_DATA.map(d => ({ id: d.id, label: d.label, color: d.color }))].map(f => (
+                <button key={f.id} onClick={() => setFilter(f.id)} style={{
+                  background: filter === f.id ? f.color : "none",
+                  border: `1px solid ${filter === f.id ? f.color : C.border}`,
+                  borderRadius: 6, padding: "5px 10px", fontSize: 8.5, fontWeight: 800,
+                  color: filter === f.id ? C.bg : C.mid,
+                  cursor: "pointer", whiteSpace: "nowrap", letterSpacing: 1, fontFamily: "inherit",
+                }}>{f.label}</button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ padding: "12px 14px" }}>
+            {list.length === 0 && (
+              <div style={{ textAlign: "center", color: C.dim, fontSize: 12, padding: "40px 0" }}>Nessuna sessione trovata.</div>
+            )}
+            {list.map(s => {
+              const day = DAYS_DATA.find(d => d.id === s.dayId);
+              const isOpen = expanded === s.id;
+              return (
+                <div key={s.id} style={{
+                  background: C.card,
+                  border: `1.5px solid ${isOpen ? (day?.color || C.accent) : C.border}`,
+                  borderLeft: `4px solid ${day?.color || C.accent}`,
+                  borderRadius: 10, marginBottom: 8, overflow: "hidden",
+                }}>
+                  <button onClick={() => setExpanded(isOpen ? null : s.id)} style={{
+                    width: "100%", background: "none", border: "none", padding: "12px 14px",
+                    textAlign: "left", cursor: "pointer",
+                    display: "flex", justifyContent: "space-between", alignItems: "center",
+                    fontFamily: "inherit", color: C.text,
+                  }}>
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: day?.color || C.accent }}>{s.dayLabel}</div>
+                      <div style={{ fontSize: 9, color: C.mid, marginTop: 2 }}>{fmtDate(s.date)}</div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <div style={{ fontSize: 9, color: C.dim }}>{s.exercises.length} esercizi</div>
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div style={{ padding: "0 14px 14px" }}>
+                      {s.exercises.map(ex => {
+                        const filledSets = ex.sets.filter(x => x.weight);
+                        if (!filledSets.length) return null;
+                        const maxW = Math.max(...filledSets.map(x => parseFloat(x.weight) || 0));
+                        return (
+                          <div key={ex.name} style={{ background: C.card2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", marginBottom: 7 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 5 }}>
+                              <div style={{ fontSize: 10, fontWeight: 800, color: C.text }}>{ex.name}</div>
+                              {maxW > 0 && <div style={{ fontSize: 9, color: day?.color || C.accent, fontWeight: 700 }}>max {maxW} kg</div>}
+                            </div>
+                            <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                              {ex.sets.map((set, i) => set.weight && (
+                                <span key={i} style={{ fontSize: 9, color: C.mid, background: C.card, borderRadius: 4, padding: "2px 7px", fontFamily: "monospace" }}>
+                                  {set.weight}×{set.reps}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {confirmDel === s.id ? (
+                        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                          <button onClick={() => { onDelete(s.id); setConfirmDel(null); setExpanded(null); }} style={{ flex: 1, background: C.red, border: "none", borderRadius: 6, padding: "8px", color: "#fff", fontSize: 10, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                            Conferma eliminazione
+                          </button>
+                          <button onClick={() => setConfirmDel(null)} style={{ background: "none", border: `1px solid ${C.border}`, borderRadius: 6, padding: "8px 12px", color: C.mid, fontSize: 10, cursor: "pointer", fontFamily: "inherit" }}>
+                            Annulla
+                          </button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setConfirmDel(s.id)} style={{ marginTop: 8, background: "none", border: `1px solid ${C.border}`, borderRadius: 6, padding: "6px 12px", color: C.dim, fontSize: 9, cursor: "pointer", fontFamily: "inherit" }}>
+                          🗑 Elimina
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ── ROOT ──────────────────────────────────────────────────────────────────
+    function WorkoutTracker() {
+      const [view, setView]         = useState("home");
+      const [sessions, setSessions] = useState(() => loadSessions());
+      const [curDay, setCurDay]     = useState(null);
+      const [curExs, setCurExs]     = useState([]);
+      const [saving, setSaving]     = useState(false);
+      const [success, setSuccess]   = useState(false);
+
+      const getLastSession = useCallback((dayId) =>
+        sessions.filter(s => s.dayId === dayId)
+          .sort((a, b) => new Date(b.date) - new Date(a.date))[0],
+        [sessions]
+      );
+
+      const startSession = (day) => {
+        const last = getLastSession(day.id);
+        const exs = day.exercises.map(ex => {
+          const lastEx = last?.exercises.find(e => e.name === ex.name);
+          return {
+            name: ex.name, setsTarget: ex.sets, reps: ex.reps, rest: ex.rest,
+            sets: Array.from({ length: ex.sets }, (_, i) => ({
+              weight: lastEx?.sets[i]?.weight ?? "",
+              reps:   lastEx?.sets[i]?.reps   ?? "",
+            }))
+          };
+        });
+        setCurDay(day); setCurExs(exs); setView("session");
+      };
+
+      const updateSet = (ei, si, field, val) =>
+        setCurExs(prev => prev.map((ex, i) =>
+          i !== ei ? ex : { ...ex, sets: ex.sets.map((s, j) => j !== si ? s : { ...s, [field]: val }) }
+        ));
+
+      const finishSession = () => {
+        setSaving(true);
+        const session = {
+          id: Date.now().toString(),
+          date: new Date().toISOString(),
+          dayId: curDay.id, dayLabel: curDay.label,
+          exercises: curExs,
+        };
+        const updated = [session, ...sessions];
+        setSessions(updated);
+        saveSessions(updated);
+        setSaving(false);
+        setSuccess(true);
+        setTimeout(() => { setSuccess(false); setView("home"); }, 2200);
+      };
+
+      const deleteSession = (id) => {
+        const updated = sessions.filter(s => s.id !== id);
+        setSessions(updated);
+        saveSessions(updated);
+      };
+
+      return (
+        <div style={{ background: C.bg, minHeight: "100vh", fontFamily: "inherit", color: C.text, maxWidth: 480, margin: "0 auto", position: "relative" }}>
+          {success && (
+            <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(10,12,18,0.97)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+              <div style={{ fontSize: 64, marginBottom: 14 }}>⚡</div>
+              <div style={{ color: C.accent, fontSize: 24, fontWeight: 900, letterSpacing: -0.5 }}>Sessione salvata!</div>
+              <div style={{ color: C.mid, fontSize: 13, marginTop: 8 }}>Torna domani più forte.</div>
+            </div>
+          )}
+          {view === "home"    && <HomeView    sessions={sessions} getLastSession={getLastSession} onStart={startSession} onHistory={() => setView("history")} />}
+          {view === "session" && <SessionView day={curDay} exercises={curExs} onUpdate={updateSet} onFinish={finishSession} onBack={() => setView("home")} saving={saving} getLastSession={getLastSession} />}
+          {view === "history" && <HistoryView sessions={sessions} onDelete={deleteSession} onBack={() => setView("home")} />}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<WorkoutTracker />);
+  </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
